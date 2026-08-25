@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sports Half-Crossword Speaking Activity</title>
+    <script src="https://cdn.tailwindcss.com">
+    </script>
+    <style>
+        /* Custom styles for the crossword grid */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0fdf4;
+        }
+        .crossword-grid {
+            display: grid;
+            /* Updated to 19 columns for the expanded grid */
+            grid-template-columns: repeat(19, minmax(0, 1fr));
+            gap: 1px;
+            background-color: #334155;
+            border: 2px solid #334155;
+            padding: 1px;
+            width: 100%;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .cell {
+            aspect-ratio: 1 / 1;
+            position: relative;
+            background-color: #f8fafc;
+        }
+        .cell.active {
+            background-color: white;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .cell.filled {
+            background-color: #e0f2fe;
+        }
+        .cell.highlight-word {
+            background-color: #fef08a;
+        }
+        .cell.highlight-cell {
+            background-color: #fde047;
+        }
+        .cell.correct {
+            background-color: #bbf7d0 !important;
+            color: #166534;
+            border: 2px solid #166534;
+            z-index: 5;
+        }
+        .cell.incorrect {
+            background-color: #fecdd3 !important;
+            color: #9f1239;
+            border: 2px solid #9f1239;
+            z-index: 5;
+        }
+
+        .cell-number {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            font-size: 0.55rem;
+            font-weight: 700;
+            color: #475569;
+            z-index: 10;
+        }
+        .cell-input {
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            border: none;
+            background: transparent;
+            outline: none;
+            color: #0f172a;
+            padding: 0;
+            margin: 0;
+            cursor: pointer;
+        }
+        @media(min-width: 768px) {
+            .cell-input {
+                font-size: 1.15rem;
+            }
+            .cell-number {
+                font-size: 0.65rem;
+            }
+        }
+        .cell-input:disabled {
+            color: #1d4ed8;
+            cursor: not-allowed;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Password reveal section */
+        .admin-reveal-toggle {
+            cursor: pointer;
+            user-select: none;
+        }
+        .admin-reveal-toggle:hover {
+            color: #166534;
+        }
+        .password-reveal-box {
+            transition: all 0.3s ease;
+            overflow: hidden;
+            max-height: 0;
+            opacity: 0;
+            padding: 0 1rem;
+        }
+        .password-reveal-box.open {
+            max-height: 300px;
+            opacity: 1;
+            padding: 1rem;
+        }
+        .password-chip {
+            display: inline-block;
+            background: #f1f5f9;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-family: monospace;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #0f172a;
+            border: 1px solid #e2e8f0;
+        }
+        .password-chip .label {
+            font-weight: 400;
+            color: #64748b;
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800 flex flex-col">
+
+    <!-- Startup / Login Modal -->
+    <div id="startup-modal" class="fixed inset-0 bg-slate-900 bg-opacity-80 flex items-center justify-center z-50">
+        <div class="bg-white p-8 rounded-2xl max-w-md w-full shadow-2xl mx-4 relative">
+            <h2 class="text-3xl font-extrabold text-green-800 mb-2">🏅 Sports Crossword</h2>
+            <p class="mb-6 text-slate-600">Select your assigned role to begin the activity.</p>
+
+            <!-- Role Buttons -->
+            <div class="space-y-3">
+                <button onclick="requestRole('A')" class="w-full py-3 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition shadow-sm">
+                    Join as Student A
+                </button>
+                <button onclick="requestRole('B')" class="w-full py-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition shadow-sm">
+                    Join as Student B
+                </button>
+                <button onclick="requestRole('Solution')" class="w-full py-3 bg-slate-700 text-white font-bold rounded-lg hover:bg-slate-800 transition shadow-sm">
+                    View Solution (Teachers)
+                </button>
+            </div>
+
+            <!-- Divider -->
+            <div class="relative my-5">
+                <div class="absolute inset-0 flex items-center">
+                    <div class="w-full border-t border-slate-200"></div>
+                </div>
+                <div class="relative flex justify-center text-xs">
+                    <span class="bg-white px-3 text-slate-400">admin</span>
+                </div>
+            </div>
+
+            <!-- 🔑 Admin Reveal Section -->
+            <div class="mt-2">
+                <div onclick="toggleReveal()" class="admin-reveal-toggle text-sm text-slate-500 hover:text-green-700 flex items-center gap-2 justify-center transition">
+                    <span>🔑</span>
+                    <span id="reveal-toggle-label">Show Passwords</span>
+                    <span class="text-xs text-slate-400">(master password required)</span>
+                </div>
+
+                <div id="password-reveal-box" class="password-reveal-box mt-2 bg-slate-50 rounded-xl border border-slate-200">
+                    <div class="flex items-center gap-2 mb-3">
+                        <input type="password" id="master-pwd-input" placeholder="Enter master password..."
+                        class="flex-1 p-2 border-2 border-slate-300 rounded-lg text-sm focus:outline-none focus:border-green-500 transition" />
+                        <button onclick="revealPasswords()" class="px-4 py-2 bg-slate-700 text-white font-bold rounded-lg text-sm hover:bg-slate-800 transition">
+                            Unlock
+                        </button>
+                    </div>
+                    <div id="revealed-passwords" class="hidden space-y-1.5 text-sm">
+                        <div class="password-chip"><span class="label">Student A:</span> alpha</div>
+                        <div class="password-chip"><span class="label">Student B:</span> bravo</div>
+                        <div class="password-chip"><span class="label">Teacher (Solution):</span> admin</div>
+                        <p class="text-xs text-slate-400 mt-2 italic">Give these to your students verbally.</p>
+                    </div>
+                    <div id="master-error" class="hidden text-red-600 text-xs mt-1">Incorrect master password.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Password Prompt Modal -->
+    <div id="password-modal" class="fixed inset-0 bg-slate-900 bg-opacity-80 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-8 rounded-2xl max-w-sm w-full shadow-2xl mx-4 transform transition-all">
+            <h2 class="text-2xl font-bold mb-1 text-slate-800">Enter Password</h2>
+            <p class="text-slate-500 mb-6 text-sm">Entering as: <strong id="pwd-role-name" class="text-green-700"></strong></p>
+
+            <input type="password" id="pwd-input" placeholder="Password..." class="w-full p-3 border-2 border-slate-300 rounded-lg mb-2 focus:outline-none focus:border-green-500 transition" onkeypress="if(event.key === 'Enter') checkPassword()" />
+            <p id="pwd-error" class="text-red-600 text-sm mb-4 hidden font-medium flex items-center gap-1">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                Incorrect password. Please try again.
+            </p>
+
+            <div class="flex space-x-3 mt-6">
+                <button onclick="cancelPassword()" class="flex-1 py-2 bg-slate-200 text-slate-700 font-bold rounded-lg hover:bg-slate-300 transition">Cancel</button>
+                <button onclick="checkPassword()" class="flex-1 py-2 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-green-700 text-white shadow-md py-4">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <h1 class="text-2xl font-bold tracking-tight text-center md:text-left">
+                🏅 Sports Vocabulary Crossword
+            </h1>
+            <div class="flex bg-green-800 rounded-lg p-1 space-x-1 shadow-inner">
+                <button id="btn-role-A" onclick="requestRole('A')" class="px-4 py-2 rounded-md font-medium transition-all text-sm role-btn hover:bg-green-600">Student A</button>
+                <button id="btn-role-B" onclick="requestRole('B')" class="px-4 py-2 rounded-md font-medium transition-all text-sm role-btn hover:bg-green-600">Student B</button>
+                <button id="btn-role-Sol" onclick="requestRole('Solution')" class="px-4 py-2 rounded-md font-medium transition-all text-sm role-btn hover:bg-green-600 text-green-200">Solution</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 py-8 w-full grid grid-cols-1 lg:grid-cols-4 gap-8">
+
+        <!-- Left Sidebar: Instructions & Phrases -->
+        <div class="lg:col-span-1 space-y-6">
+            <div class="bg-white rounded-xl shadow-sm p-5 border border-green-100">
+                <h2 class="text-lg font-bold text-green-800 mb-3 flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    How to Play
+                </h2>
+                <ul class="text-sm space-y-2 text-slate-700">
+                    <li><strong>1.</strong> You have half of the words; your partner has the other half.</li>
+                    <li><strong>2.</strong> <strong>Do not look at your partner's screen!</strong></li>
+                    <li><strong>3.</strong> Take turns asking for the words you are missing.</li>
+                    <li><strong>4.</strong> Describe the words you <em>do</em> have so your partner can guess them.</li>
+                </ul>
+            </div>
+
+            <div class="bg-blue-50 rounded-xl shadow-sm p-5 border border-blue-100">
+                <h2 class="text-lg font-bold text-blue-800 mb-3 flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
+                    Useful Phrases
+                </h2>
+                <div class="space-y-3 text-sm text-slate-700">
+                    <div>
+                        <strong class="block text-blue-900">Asking for a word:</strong>
+                        <ul class="list-disc pl-5">
+                            <li>What do you have for 3 across?</li>
+                            <li>Could you explain 4 down?</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <strong class="block text-blue-900">Describing a word:</strong>
+                        <ul class="list-disc pl-5">
+                            <li>It's the person who controls the game...</li>
+                            <li>It's the place where you play tennis...</li>
+                            <li>It's an item you wear on your head...</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Crossword Area -->
+        <div class="lg:col-span-3 flex flex-col items-center">
+
+            <div id="role-alert" class="w-full bg-yellow-100 border-l-4 border-yellow-500 text-yellow-800 p-4 mb-6 rounded-r-md hidden">
+                <p class="font-bold flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                    Teacher View
+                </p>
+                <p class="text-sm">You are viewing the completed Solution. Students cannot see this view.</p>
+            </div>
+
+            <div class="w-full overflow-x-auto no-scrollbar pb-4 flex justify-center">
+                <div id="crossword-container" class="crossword-grid shadow-xl rounded-sm">
+                    <!-- Grid cells generated by JS -->
+                </div>
+            </div>
+
+            <div class="mt-8 flex gap-4 w-full justify-between items-center bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                <div class="text-sm text-slate-600">
+                    Active Role: <strong id="display-role" class="text-green-700 bg-green-50 px-3 py-1 rounded-full border border-green-200 ml-2">None</strong>
+                </div>
+
+                <button onclick="checkAnswers()" class="bg-slate-800 hover:bg-slate-700 text-white px-6 py-2 rounded-lg font-bold shadow-md transition-colors flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    Check Answers
+                </button>
+            </div>
+
+            <div id="feedback-message" class="mt-4 text-center font-bold text-lg hidden p-4 rounded-lg w-full shadow-sm border"></div>
+
+        </div>
+    </main>
+
+    <script>
+        // ─── PASSWORDS ───────────────────────────────────────────────────────────
+        // These are the actual access passwords. Keep them secret!
+        // Student A: alpha
+        // Student B: bravo
+        // Teacher:   admin
+        // Master password to reveal them: sports2026
+        // ────────────────────────────────────────────────────────────────────────
+
+        const PASSWORDS = {
+            'A': 'alpha',
+            'B': 'bravo',
+            'Solution': 'admin'
+        };
+
+        const MASTER_PASSWORD = 'sports2026';
+
+        // ─── GRID CONFIG ──────────────────────────────────────────────────────
+
+        const ROWS = 21;
+        const COLS = 19;
+
+        // B1+/B2 Sports Vocabulary - 20 words fully interconnected
+        const wordsData = [
+            { id: "1D", word: "PITCH", row: 0, col: 8, dir: "down", num: 1, owner: "A" },
+            { id: "2A", word: "GOGGLES", row: 1, col: 1, dir: "across", num: 2, owner: "B" },
+            { id: "2D", word: "GOAL", row: 1, col: 1, dir: "down", num: 2, owner: "A" },
+            { id: "3A", word: "ATHLETICS", row: 3, col: 1, dir: "across", num: 3, owner: "B" },
+            { id: "4D", word: "TOURNAMENT", row: 3, col: 2, dir: "down", num: 4, owner: "A" },
+            { id: "5D", word: "SERVE", row: 3, col: 9, dir: "down", num: 5, owner: "B" },
+            { id: "6A", word: "HELMET", row: 4, col: 8, dir: "across", num: 6, owner: "A" },
+            { id: "7D", word: "EVENT", row: 4, col: 12, dir: "down", num: 7, owner: "A" },
+            { id: "8A", word: "UMPIRE", row: 5, col: 2, dir: "across", num: 8, owner: "B" },
+            { id: "9D", word: "RACKET", row: 5, col: 6, dir: "down", num: 9, owner: "A" },
+            { id: "10D", word: "SNOOKER", row: 7, col: 14, dir: "down", num: 10, owner: "A" },
+            { id: "11A", word: "SCORE", row: 7, col: 5, dir: "across", num: 11, owner: "B" },
+            { id: "12D", word: "STRIKE", row: 8, col: 7, dir: "down", num: 12, owner: "B" },
+            { id: "13A", word: "TENNIS", row: 8, col: 12, dir: "across", num: 13, owner: "B" },
+            { id: "14D", word: "MATCH", row: 10, col: 5, dir: "down", num: 14, owner: "B" },
+            { id: "15A", word: "TROPHY", row: 10, col: 6, dir: "across", num: 15, owner: "A" },
+            { id: "16A", word: "TACTICS", row: 12, col: 2, dir: "across", num: 16, owner: "A" },
+            { id: "17A", word: "CREW", row: 13, col: 5, dir: "across", num: 17, owner: "A" },
+            { id: "18D", word: "REFEREE", row: 13, col: 6, dir: "down", num: 18, owner: "B" },
+            { id: "19A", word: "DRAW", row: 13, col: 13, dir: "across", num: 19, owner: "B" }
+        ];
+
+        let grid = [];
+        let currentRole = null;
+        let pendingRole = null;
+        let userAnswers = {};
+
+        let focusedWordId = null;
+        let focusedDir = 'across';
+
+        // ─── PASSWORD REVEAL (Master Password) ──────────────────────────────
+
+        let revealOpen = false;
+
+        function toggleReveal() {
+            const box = document.getElementById('password-reveal-box');
+            const label = document.getElementById('reveal-toggle-label');
+            revealOpen = !revealOpen;
+            if (revealOpen) {
+                box.classList.add('open');
+                label.textContent = 'Hide Passwords';
+                document.getElementById('master-pwd-input').focus();
+            } else {
+                box.classList.remove('open');
+                label.textContent = 'Show Passwords';
+                document.getElementById('revealed-passwords').classList.add('hidden');
+                document.getElementById('master-error').classList.add('hidden');
+                document.getElementById('master-pwd-input').value = '';
+            }
+        }
+
+        function revealPasswords() {
+            const pwd = document.getElementById('master-pwd-input').value.trim();
+            const errorEl = document.getElementById('master-error');
+            const revealEl = document.getElementById('revealed-passwords');
+
+            if (pwd === MASTER_PASSWORD) {
+                revealEl.classList.remove('hidden');
+                errorEl.classList.add('hidden');
+                document.getElementById('master-pwd-input').value = '';
+                // Keep the box open
+            } else {
+                errorEl.classList.remove('hidden');
+                revealEl.classList.add('hidden');
+            }
+        }
+
+        // Allow Enter key on master password input
+        document.getElementById('master-pwd-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                revealPasswords();
+            }
+        });
+
+        // ─── ROLE & PASSWORD FLOW ─────────────────────────────────────────────
+
+        function requestRole(role) {
+            pendingRole = role;
+            document.getElementById('startup-modal').classList.add('hidden');
+            document.getElementById('password-modal').classList.remove('hidden');
+
+            const pwdInput = document.getElementById('pwd-input');
+            pwdInput.value = '';
+            pwdInput.focus();
+
+            const roleName = role === 'Solution' ? 'Teacher (Solution)' : 'Student ' + role;
+            document.getElementById('pwd-role-name').innerText = roleName;
+            document.getElementById('pwd-error').classList.add('hidden');
+        }
+
+        function checkPassword() {
+            const pwd = document.getElementById('pwd-input').value.toLowerCase().trim();
+            if (pwd === PASSWORDS[pendingRole]) {
+                document.getElementById('password-modal').classList.add('hidden');
+                setRole(pendingRole);
+            } else {
+                document.getElementById('pwd-error').classList.remove('hidden');
+            }
+        }
+
+        function cancelPassword() {
+            document.getElementById('password-modal').classList.add('hidden');
+            if (!currentRole) {
+                document.getElementById('startup-modal').classList.remove('hidden');
+            }
+        }
+
+        // ─── CROSSWORD GRID ──────────────────────────────────────────────────
+
+        function initGridData() {
+            grid = Array(ROWS).fill(null).map(() => Array(COLS).fill(null));
+
+            wordsData.forEach(w => {
+                for (let i = 0; i < w.word.length; i++) {
+                    let r = w.dir === 'down' ? w.row + i : w.row;
+                    let c = w.dir === 'across' ? w.col + i : w.col;
+
+                    if (!grid[r][c]) {
+                        grid[r][c] = {
+                            letter: w.word[i],
+                            owners: new Set(),
+                            number: null,
+                            words: [],
+                            r: r,
+                            c: c
+                        };
+                    }
+
+                    grid[r][c].owners.add(w.owner);
+                    grid[r][c].words.push({ id: w.id, dir: w.dir, num: w.num, index: i });
+
+                    if (i === 0) {
+                        grid[r][c].number = w.num;
+                    }
+                }
+            });
+        }
+
+        function renderGrid() {
+            const container = document.getElementById('crossword-container');
+            container.innerHTML = '';
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const cellData = grid[r][c];
+                    const cellEl = document.createElement('div');
+                    cellEl.className = 'cell flex items-center justify-center';
+                    cellEl.dataset.r = r;
+                    cellEl.dataset.c = c;
+
+                    if (cellData) {
+                        cellEl.classList.add('active');
+
+                        const isPreFilled = (currentRole === 'Solution') || cellData.owners.has(currentRole);
+
+                        if (isPreFilled && currentRole !== 'Solution') {
+                            cellEl.classList.add('filled');
+                        }
+
+                        if (cellData.number) {
+                            const numEl = document.createElement('span');
+                            numEl.className = 'cell-number';
+                            numEl.innerText = cellData.number;
+                            cellEl.appendChild(numEl);
+                        }
+
+                        const inputEl = document.createElement('input');
+                        inputEl.type = 'text';
+                        inputEl.maxLength = 1;
+                        inputEl.className = 'cell-input';
+                        inputEl.dataset.r = r;
+                        inputEl.dataset.c = c;
+
+                        const stateKey = `${r}-${c}`;
+
+                        if (isPreFilled) {
+                            inputEl.value = cellData.letter;
+                            inputEl.disabled = true;
+                        } else {
+                            if (userAnswers[stateKey]) {
+                                inputEl.value = userAnswers[stateKey];
+                            }
+                            inputEl.disabled = false;
+                        }
+
+                        inputEl.addEventListener('focus', () => handleCellFocus(r, c));
+                        inputEl.addEventListener('input', (e) => handleCellInput(e, r, c));
+                        inputEl.addEventListener('keydown', (e) => handleCellKeydown(e, r, c));
+
+                        cellEl.appendChild(inputEl);
+                    } else {
+                        cellEl.style.backgroundColor = "transparent";
+                    }
+                    container.appendChild(cellEl);
+                }
+            }
+        }
+
+        function handleCellFocus(r, c) {
+            const cellData = grid[r][c];
+            if (!cellData) return;
+
+            if (cellData.words.length === 1) {
+                focusedWordId = cellData.words[0].id;
+                focusedDir = cellData.words[0].dir;
+            } else if (cellData.words.length > 1) {
+                const currentWord = cellData.words.find(w => w.dir === focusedDir);
+                if (!currentWord) {
+                    focusedWordId = cellData.words[0].id;
+                    focusedDir = cellData.words[0].dir;
+                } else {
+                    focusedWordId = currentWord.id;
+                }
+            }
+
+            updateHighlights(r, c);
+        }
+
+        function updateHighlights(focusR, focusC) {
+            document.querySelectorAll('.cell').forEach(el => {
+                el.classList.remove('highlight-word', 'highlight-cell');
+            });
+
+            document.querySelectorAll('.cell.active').forEach(el => {
+                const r = parseInt(el.dataset.r);
+                const c = parseInt(el.dataset.c);
+                const data = grid[r][c];
+
+                if (data && data.words.some(w => w.id === focusedWordId)) {
+                    el.classList.add('highlight-word');
+                }
+                if (r === focusR && c === focusC) {
+                    el.classList.add('highlight-cell');
+                }
+            });
+        }
+
+        function handleCellInput(e, r, c) {
+            const val = e.target.value.toUpperCase();
+            e.target.value = val;
+
+            userAnswers[`${r}-${c}`] = val;
+            e.target.parentElement.classList.remove('correct', 'incorrect');
+
+            if (val) {
+                advanceCursor(r, c, 1);
+            }
+        }
+
+        function handleCellKeydown(e, r, c) {
+            if (e.key === 'Backspace' && !e.target.value) {
+                e.preventDefault();
+                advanceCursor(r, c, -1);
+            } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                let stepR = 0,
+                    stepC = 0;
+                if (e.key === 'ArrowRight') stepC = 1;
+                if (e.key === 'ArrowLeft') stepC = -1;
+                if (e.key === 'ArrowDown') stepR = 1;
+                if (e.key === 'ArrowUp') stepR = -1;
+
+                const nextR = r + stepR;
+                const nextC = c + stepC;
+                focusCell(nextR, nextC);
+            }
+        }
+
+        function advanceCursor(r, c, step) {
+            let nextR = r;
+            let nextC = c;
+
+            if (focusedDir === 'across') {
+                nextC += step;
+            } else {
+                nextR += step;
+            }
+
+            focusCell(nextR, nextC);
+        }
+
+        function focusCell(r, c) {
+            if (r >= 0 && r < ROWS && c >= 0 && c < COLS && grid[r][c]) {
+                const selector = `input[data-r="${r}"][data-c="${c}"]`;
+                const inputEl = document.querySelector(selector);
+                if (inputEl) {
+                    inputEl.focus();
+                }
+            }
+        }
+
+        function setRole(role) {
+            currentRole = role;
+
+            document.querySelectorAll('.role-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-green-800', 'shadow-md');
+                btn.classList.add('text-white', 'hover:bg-green-600');
+            });
+
+            const activeBtn = role === 'Solution' ? document.getElementById('btn-role-Sol') : document.getElementById(
+            `btn-role-${role}`);
+            activeBtn.classList.remove('text-white', 'text-green-200', 'hover:bg-green-600');
+            activeBtn.classList.add('bg-white', 'text-green-800', 'shadow-md');
+
+            document.getElementById('display-role').innerText = role === 'Solution' ? 'Teacher (Solution)' : `Student ${role}`;
+
+            const alertBox = document.getElementById('role-alert');
+            if (role === 'Solution') {
+                alertBox.classList.remove('hidden');
+            } else {
+                alertBox.classList.add('hidden');
+            }
+
+            const feedbackMsg = document.getElementById('feedback-message');
+            feedbackMsg.classList.add('hidden');
+
+            renderGrid();
+        }
+
+        function checkAnswers() {
+            if (!currentRole || currentRole === 'Solution') return;
+
+            let correctCount = 0;
+            let totalToGuess = 0;
+
+            document.querySelectorAll('.cell.active').forEach(cellEl => {
+                const r = parseInt(cellEl.dataset.r);
+                const c = parseInt(cellEl.dataset.c);
+                const cellData = grid[r][c];
+                const inputEl = cellEl.querySelector('input');
+
+                cellEl.classList.remove('correct', 'incorrect');
+
+                if (!inputEl.disabled) {
+                    totalToGuess++;
+                    const userLetter = inputEl.value.toUpperCase();
+                    if (userLetter === cellData.letter) {
+                        cellEl.classList.add('correct');
+                        correctCount++;
+                    } else if (userLetter !== '') {
+                        cellEl.classList.add('incorrect');
+                    }
+                }
+            });
+
+            const feedbackMsg = document.getElementById('feedback-message');
+            feedbackMsg.classList.remove('hidden', 'bg-green-100', 'border-green-300', 'text-green-800', 'bg-yellow-100',
+                'border-yellow-300', 'text-yellow-800', 'bg-slate-100', 'border-slate-300', 'text-slate-800');
+
+            if (totalToGuess === 0) {
+                feedbackMsg.innerText = "Nothing to check here!";
+                feedbackMsg.classList.add('bg-slate-100', 'border-slate-300', 'text-slate-800');
+            } else if (correctCount === totalToGuess) {
+                feedbackMsg.innerText = `🎉 Perfect! You got all ${totalToGuess} letters correct!`;
+                feedbackMsg.classList.add('bg-green-100', 'border-green-300', 'text-green-800');
+            } else {
+                feedbackMsg.innerText = `Keep going! You have ${correctCount} out of ${totalToGuess} letters correct so far.`;
+                feedbackMsg.classList.add('bg-yellow-100', 'border-yellow-300', 'text-yellow-800');
+            }
+        }
+
+        // ─── INIT ──────────────────────────────────────────────────────────────
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initGridData();
+            // startup modal is visible by default
+        });
+    </script>
+
+</body>
+</html>
